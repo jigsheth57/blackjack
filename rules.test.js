@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handValue, isBlackjack, dealerShouldHit, canSplitCards, perfectPairs, plus3, settleSide, settleHand, newShoe, describeHand } from './rules.js';
+import { handValue, isBlackjack, dealerShouldHit, canSplitCards, perfectPairs, plus3, settleSide, settleHand, newShoe, describeHand, insuranceCost } from './rules.js';
 
 const C = (str) => str.split(' ').map((x) => {
   const s = x.slice(-1), r = x.slice(0, -1);
@@ -65,6 +65,14 @@ test('side bet settlement', () => {
   assert.deepEqual(settleSide(0, null), null);
   assert.deepEqual(settleSide(10, plus3(C('5S 5H 5D'))), { label: 'Three of a Kind', net: 300 });
   assert.deepEqual(settleSide(10, null), { label: 'No win', net: -10 });
+});
+
+test('insurance cost and surrender settlement', () => {
+  assert.equal(insuranceCost(10), 5);
+  assert.equal(insuranceCost(5), 2);
+  assert.equal(insuranceCost(1), 0);
+  assert.deepEqual(settleHand({ cards: C('10S 6H'), bet: 10, surrendered: true }, C('10S 9D')), { outcome: 'surrender', net: -5 });
+  assert.deepEqual(settleHand({ cards: C('10S 6H'), bet: 5, surrendered: true }, C('10S 9D')), { outcome: 'surrender', net: -3 });
 });
 
 test('main bet settlement', () => {

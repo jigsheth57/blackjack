@@ -270,3 +270,7 @@ body.player { --cw:64px; }
 .rules-body h3 { margin:14px 0 4px; font-size:13px; letter-spacing:2px; text-transform:uppercase; color:var(--gold); }
 .rules-body section:first-child h3 { margin-top:0; }
 .rules-body p { margin:0 0 6px; opacity:.92; }
+
+.btn.surr { padding:12px; font-size:17px; }
+.seat.insuring .status { background:#e6c35c; color:#321; animation:pulse 1s infinite; }
+.shand.surrender { opacity:.7; }

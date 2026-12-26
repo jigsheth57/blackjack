@@ -1,7 +1,7 @@
 // Table state machine. Knows nothing about sockets; the server wires `onChange`.
 import {
   newShoe, handValue, isBlackjack, isBust, dealerShouldHit, canSplitCards, describeHand,
-  perfectPairs, plus3, settleSide, settleHand, DECKS,
+  perfectPairs, plus3, settleSide, settleHand, insuranceCost, INSURANCE_PAYS, DECKS,
 } from './rules.js';
 
 export const MAX_SEATS = 8;
@@ -16,19 +16,20 @@ export const MAX_BUYINS = 2;
 const BET_MS = 30000;
 const TURN_MS = Number(process.env.TURN_MS) || 20000;
 const RESULT_MS = Number(process.env.RESULT_MS) || 10000;
+const INSURANCE_MS = Number(process.env.INSURANCE_MS) || 10000;
 const DEALER_STEP_MS = Number(process.env.DEALER_STEP_MS ?? 900);
 
-const MOVES = ['hit', 'stand', 'double', 'split'];
+const MOVES = ['hit', 'stand', 'double', 'split', 'surrender'];
 
 export class Game {
   constructor(onChange, timing = {}) {
     this.onChange = onChange;
-    this.t = { bet: BET_MS, turn: TURN_MS, result: RESULT_MS, dealerStep: DEALER_STEP_MS, ...timing };
+    this.t = { bet: BET_MS, insurance: INSURANCE_MS, turn: TURN_MS, result: RESULT_MS, dealerStep: DEALER_STEP_MS, ...timing };
     this.players = new Map(); // token -> player
     // Saved {chips, buyins} for players who left or dropped, found again by browser token or by IP address.
     this.ledgerToken = new Map();
     this.ledgerIp = new Map();
-    this.phase = 'betting';   // betting | playing | dealer | showdown
+    this.phase = 'betting';   // betting | insurance | playing | dealer | showdown
     this.shoe = null;
     this.shuffles = 0;        // how many times the shoe has been shuffled (drives the table animation)
     this.round = 0;
@@ -68,7 +69,7 @@ export class Game {
   }
 
   blankRound() {
-    return { bet: null, inRound: false, hands: [], side: null, sideResult: null, result: null };
+    return { bet: null, inRound: false, hands: [], side: null, sideResult: null, insurance: null, result: null };
   }
 
   disconnect(token) {
@@ -133,6 +134,10 @@ export class Game {
       this.settleAfterCard(h);
     } else if (move === 'stand') {
       h.done = true;
+    } else if (move === 'surrender') {
+      if (p.hands.length > 1 || h.fromSplit) return 'You cannot surrender after splitting.';
+      if (h.cards.length !== 2) return 'You can only surrender on your first two cards.';
+      h.surrendered = true; h.done = true;
     } else if (move === 'double') {
       if (h.cards.length !== 2) return 'You can only double on your first two cards.';
       if (p.chips < h.bet) return 'Not enough chips to double.';
@@ -220,8 +225,57 @@ export class Game {
       if (isBlackjack(first)) p.hands[0].done = true;
     }
 
-    // Dealer peek: with an Ace or ten-value upcard, a dealer blackjack ends the round before anyone acts.
-    const peek = handValue([up]).total >= 10 && isBlackjack(this.dealer.cards);
+    // An Ace upcard offers insurance before the dealer peeks; otherwise go straight to the peek.
+    if (up.r === 14) {
+      this.phase = 'insurance';
+      this.setTimer(this.t.insurance, () => this.resolveInsurance());
+      this.changed();
+      this.autoDeclineAway();
+      return;
+    }
+    this.peekAndPlay();
+  }
+
+  /** Insurance: half the main bet, pays 2:1 if the dealer has blackjack. take=false declines. */
+  insure(token, take) {
+    const p = this.players.get(token);
+    if (!p || this.phase !== 'insurance' || !p.inRound) return 'Insurance is not being offered.';
+    if (p.insurance !== null) return null; // already decided
+    if (take) {
+      const cost = insuranceCost(p.bet.main);
+      if (cost < 1) return 'Your bet is too small to insure.';
+      if (p.chips < cost) return 'Not enough chips for insurance.';
+      p.chips -= cost;
+      p.insurance = cost;
+    } else p.insurance = 0;
+    this.changed();
+    if (this.inRound().every((x) => x.insurance !== null)) this.resolveInsurance();
+    return null;
+  }
+
+  autoDeclineAway() {
+    for (const p of this.inRound()) if (!p.connected && p.insurance === null) p.insurance = 0;
+    if (this.inRound().every((x) => x.insurance !== null)) this.resolveInsurance();
+  }
+
+  /** Settle insurance against the (still hidden) hole card, then peek and continue. */
+  resolveInsurance() {
+    if (this.phase !== 'insurance') return;
+    const bj = isBlackjack(this.dealer.cards);
+    for (const p of this.inRound()) {
+      const stake = p.insurance || 0;
+      if (!stake) continue;
+      if (bj) p.chips += stake + stake * INSURANCE_PAYS; // stake back plus 2:1
+      p.sideResult = { ...p.sideResult, ins: { label: bj ? 'Insurance wins' : 'Insurance lost', net: bj ? stake * INSURANCE_PAYS : -stake } };
+    }
+    this.phase = 'playing';
+    this.peekAndPlay();
+  }
+
+  /** Dealer peek: with an Ace or ten-value upcard, a dealer blackjack ends the round before anyone acts. */
+  peekAndPlay() {
+    const players = this.inRound();
+    const peek = handValue([this.dealer.cards[0]]).total >= 10 && isBlackjack(this.dealer.cards);
     if (peek) { for (const p of players) for (const h of p.hands) h.done = true; }
     this.changed();
     this.advance();
@@ -260,7 +314,7 @@ export class Game {
 
   /** Dealer draws one card per step (so the table can animate it); stands on all 17s. */
   dealerStep() {
-    const live = this.inRound().some((p) => p.hands.some((h) => !isBust(h.cards) && !isBlackjack(h.cards, h.fromSplit)));
+    const live = this.inRound().some((p) => p.hands.some((h) => !h.surrendered && !isBust(h.cards) && !isBlackjack(h.cards, h.fromSplit)));
     if (live && dealerShouldHit(this.dealer.cards)) {
       this.dealer.cards.push(this.draw());
       this.changed();
@@ -277,7 +331,7 @@ export class Game {
         p.chips += h.bet + h.result.net;
         net += h.result.net;
       }
-      const side = (p.sideResult?.pp?.net || 0) + (p.sideResult?.t3?.net || 0);
+      const side = (p.sideResult?.pp?.net || 0) + (p.sideResult?.t3?.net || 0) + (p.sideResult?.ins?.net || 0);
       p.result = { net: net + side, handsNet: net, sideNet: side };
     }
     this.setTimer(this.t.result, () => this.startBetting());
@@ -308,7 +362,7 @@ export class Game {
     const active = this.phase === 'playing' && this.turn?.token === p.token && this.turn.hand === i;
     const { total, soft } = handValue(h.cards);
     return {
-      cards: h.cards, bet: h.bet, doubled: h.doubled, total, soft, active, done: h.done,
+      cards: h.cards, bet: h.bet, doubled: h.doubled, surrendered: !!h.surrendered, total, soft, active, done: h.done,
       text: describeHand(h.cards), result: h.result || null,
     };
   }
@@ -322,6 +376,7 @@ export class Game {
       hit: true, stand: true,
       double: first && p.chips >= h.bet,
       split: p.hands.length === 1 && canSplitCards(h.cards) && p.chips >= h.bet,
+      surrender: first && p.hands.length === 1 && !h.fromSplit,
     };
   }
 
@@ -331,6 +386,7 @@ export class Game {
       if (!p) return null;
       let status = 'waiting';
       if (this.phase === 'betting') status = p.bet ? 'ready' : 'betting';
+      else if (p.inRound && this.phase === 'insurance') status = p.insurance === null ? 'insuring' : 'waiting';
       else if (p.inRound) status = this.turn?.token === p.token ? 'acting' : p.hands.every((h) => h.done) ? 'done' : 'waiting';
       else status = 'sitting-out';
       if (p.busted) status = 'busted';
@@ -365,6 +421,7 @@ export class Game {
       moves: this.movesFor(p),
       turn: turnPlayer ? { name: turnPlayer.name, seat: turnPlayer.seat, mine: turnPlayer.token === token } : null,
       side: p.inRound ? p.sideResult : null,
+      insurance: this.phase === 'insurance' && p.inRound ? { cost: insuranceCost(p.bet.main), decided: p.insurance !== null, taken: p.insurance || 0, canAfford: p.chips >= insuranceCost(p.bet.main) && insuranceCost(p.bet.main) >= 1 } : null,
       result: this.phase === 'showdown' && p.inRound ? p.result : null,
       dealer: this.dealerInfo(),
       limits: { minBet: MIN_BET, maxBet: MAX_BET, maxSide: MAX_SIDE_BET },

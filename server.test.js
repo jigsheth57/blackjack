@@ -78,7 +78,13 @@ test('plays a full round over SSE; the hole card never leaks before it is reveal
   assert.equal(ok.error, undefined);
   // Either the round is over at once (a natural / dealer peek) or it is our turn.
   const dealt = await phone.until((m) => m.view === 'player' && m.hands?.length && m.phase !== 'betting');
-  if (dealt.phase === 'playing') {
+  if (dealt.phase === 'insurance') { // the dealer shows an Ace: decline, then carry on
+    assert.equal(dealt.dealer.cards[1], null, 'hole card hidden during insurance');
+    assert.equal((await post({ t: 'insure', token: 'tok-c', take: false })).error, undefined);
+    await phone.until((m) => m.view === 'player' && m.phase !== 'insurance' && m.round === dealt.round);
+  }
+  const now = [...phone.msgs].reverse().find((m) => m.view === 'player');
+  if (now.phase === 'playing') {
     assert.equal(dealt.dealer.cards[1], null, 'player view hides the hole card');
     const t = await table.until((m) => m.phase === 'playing');
     assert.equal(t.dealer.cards[1], null, 'table view hides the hole card');

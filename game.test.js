@@ -64,7 +64,7 @@ test('dealer draws to 17 and stands on soft 17', async () => {
 
 test('double takes one card and doubles the stake', async () => {
   const g = rig('5S 10H 6D 6C 10S 7H'); // player 5,6 doubles on 10 -> 21; dealer 10,6 draws 7 -> 23 bust
-  assert.deepEqual(g.playerView('a').moves, { hit: true, stand: true, double: true, split: false });
+  assert.deepEqual(g.playerView('a').moves, { hit: true, stand: true, double: true, split: false, surrender: true });
   assert.equal(g.act('a', 'double'), null);
   await wait(30);
   const p = g.players.get('a');
@@ -75,7 +75,7 @@ test('double takes one card and doubles the stake', async () => {
 
 test('cannot double or split without the chips', () => {
   const g = rig('8S 10H 8D 6C', { main: 60 }); // chips 100, bet 60: 40 left, cannot cover another 60
-  assert.deepEqual(g.playerView('a').moves, { hit: true, stand: true, double: false, split: false });
+  assert.deepEqual(g.playerView('a').moves, { hit: true, stand: true, double: false, split: false, surrender: true });
   assert.ok(g.act('a', 'double'));
   assert.ok(g.act('a', 'split'));
   stop(g);
@@ -105,12 +105,14 @@ test('split makes two hands, each with its own bet; split aces get one card', as
 });
 
 test('dealer peek: dealer blackjack ends the round, player blackjack pushes', async () => {
-  const g = rig('10S AH 9D KC'); // dealer A,K
+  const g = rig('10S KH 9D AC'); // dealer K,A: ten upcard, so no insurance, straight to the peek
   await wait(30);
   assert.equal(g.phase, 'showdown');
   assert.equal(g.players.get('a').chips, 90);
   stop(g);
-  const p = rig('AS AH KD KC');
+  const p = rig('AS AH KD KC'); // dealer Ace upcard: insurance is offered first
+  assert.equal(p.phase, 'insurance');
+  p.insure('a', false);
   await wait(30);
   assert.equal(p.players.get('a').chips, 100);
   stop(p);
@@ -162,4 +164,80 @@ test('only the active player can act', () => {
   assert.equal(g.playerView('b').turn.mine, true);
   assert.equal(g.playerView('a').turn.name, 'Bo');
   stop(g);
+});
+
+test('insurance is only offered on an Ace upcard', () => {
+  const g = rig('10S 9H 7D KC');
+  assert.equal(g.phase, 'playing');
+  assert.ok(g.insure('a', true));
+  stop(g);
+});
+
+test('insurance wins 2:1 when the dealer has blackjack (main bet loses)', async () => {
+  const g = rig('10S AH 9D KC', { main: 10 }); // dealer A,K
+  assert.equal(g.phase, 'insurance');
+  assert.deepEqual(g.playerView('a').insurance, { cost: 5, decided: false, taken: 0, canAfford: true });
+  assert.equal(g.tableView().dealer.cards[1], null, 'hole card still hidden while insurance is offered');
+  assert.equal(g.insure('a', true), null);
+  await wait(30);
+  const p = g.players.get('a');
+  assert.equal(g.phase, 'showdown');
+  assert.equal(p.chips, 100, 'lose 10 main, win 10 on 5 insurance at 2:1');
+  assert.equal(p.result.net, 0);
+  assert.equal(p.sideResult.ins.net, 10);
+  stop(g);
+});
+
+test('insurance is lost when the dealer has no blackjack, and play continues', () => {
+  const g = rig('10S AH 9D 6C', { main: 10 }); // dealer A,6
+  g.insure('a', true);
+  assert.equal(g.phase, 'playing');
+  assert.equal(g.players.get('a').chips, 85);
+  assert.equal(g.players.get('a').sideResult.ins.net, -5);
+  stop(g);
+});
+
+test('insurance: odd tiny bets cannot insure; declining and timeout both continue', async () => {
+  const g = rig('10S AH 9D 6C', { main: 1 });
+  assert.equal(g.playerView('a').insurance.canAfford, false);
+  assert.ok(g.insure('a', true));
+  assert.equal(g.insure('a', false), null);
+  assert.equal(g.phase, 'playing');
+  stop(g);
+  const t = rig('10S AH 9D 6C', { timing: { ...fast, insurance: 20 } });
+  assert.equal(t.phase, 'insurance');
+  await wait(120);
+  assert.equal(t.phase, 'playing', 'no answer counts as declining');
+  assert.equal(t.players.get('a').chips, 90);
+  stop(t);
+});
+
+test('late surrender returns half the bet and ends the hand', async () => {
+  const g = rig('10S 9H 6D KC', { main: 10 });
+  assert.equal(g.playerView('a').moves.surrender, true);
+  assert.equal(g.act('a', 'surrender'), null);
+  await wait(30);
+  const p = g.players.get('a');
+  assert.equal(g.dealer.cards.length, 2, 'dealer does not draw against a surrendered hand');
+  assert.equal(p.hands[0].result.outcome, 'surrender');
+  assert.equal(p.chips, 95);
+  stop(g);
+  const odd = rig('10S 9H 6D KC', { main: 5 });
+  odd.act('a', 'surrender');
+  await wait(30);
+  assert.equal(odd.players.get('a').chips, 97, 'odd bet: the house keeps the extra chip');
+  stop(odd);
+});
+
+test('surrender is not available after hitting or splitting', () => {
+  const g = rig('8S 9H 8D 6C 2D', { main: 10 });
+  assert.equal(g.act('a', 'split'), null);
+  assert.equal(g.playerView('a').moves.surrender, false);
+  assert.ok(g.act('a', 'surrender'));
+  stop(g);
+  const h = rig('2S 9H 3D 6C 2D 2H');
+  g.act && h.act('a', 'hit');
+  assert.equal(h.playerView('a').moves.surrender, false);
+  assert.ok(h.act('a', 'surrender'));
+  stop(h);
 });

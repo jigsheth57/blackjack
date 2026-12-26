@@ -125,6 +125,7 @@ app.post('/api/player', express.json({ limit: '8kb' }), (req, res) => {
   }
   if (m.t === 'bet') return res.json({ error: game.placeBet(token, m.main, m.pp, m.t3) || undefined, ok: true });
   if (m.t === 'unbet') { game.clearBet(token); return res.json({ ok: true }); }
+  if (m.t === 'insure') return res.json({ error: game.insure(token, !!m.take) || undefined, ok: true });
   if (m.t === 'act') return res.json({ error: game.act(token, m.move) || undefined, ok: true });
   if (m.t === 'leave') {
     clearTimeout(dropTimers.get(token));

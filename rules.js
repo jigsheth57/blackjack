@@ -4,6 +4,10 @@ import { randomInt } from 'node:crypto';
 export const SUITS = ['S', 'H', 'D', 'C'];
 export const DECKS = 6;
 export const BLACKJACK_PAYS = 1.5; // 3:2, rounded down to whole chips
+export const INSURANCE_PAYS = 2;   // 2:1, offered when the dealer shows an Ace; costs half the main bet
+
+/** Insurance stake: half the main bet, rounded down (0 means the bet is too small to insure). */
+export const insuranceCost = (bet) => Math.floor(bet / 2);
 
 // Side bets ("bonus play"). Both are judged on the initial deal and paid immediately.
 export const PERFECT_PAIRS_PAYS = { mixed: 5, colored: 12, perfect: 25 };
@@ -89,10 +93,12 @@ export function settleSide(stake, hit) {
 /**
  * Settle one finished hand against the finished dealer hand.
  * hand = {cards, bet, fromSplit}. Returns {outcome, net}; the chips to give back are `bet + net`.
- * Outcomes: blackjack | win | lose | push | bust.
+ * Outcomes: blackjack | win | lose | push | bust | surrender.
+ * A surrendered hand (late surrender) forfeits half the bet, rounded against the player.
  */
 export function settleHand(hand, dealerCards) {
   const { bet, cards, fromSplit } = hand;
+  if (hand.surrendered) return { outcome: 'surrender', net: -Math.ceil(bet / 2) };
   const me = handValue(cards).total, dealer = handValue(dealerCards).total;
   const bj = isBlackjack(cards, fromSplit), dealerBj = isBlackjack(dealerCards);
   if (me > 21) return { outcome: 'bust', net: -bet };

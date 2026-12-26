@@ -7,14 +7,29 @@ npm install
 npm start        # builds the front end, then serves on http://localhost:3000
 ```
 
+New to this? See the step-by-step [User Guide](USERGUIDE.md).
+
 Open `http://localhost:3000/table.html` on the big screen and scan the QR code with phones on the same network. `PORT=4000 npm start` changes the port; `PUBLIC_URL=https://example.com` forces the URL in the QR code.
+
+## Screenshots
+
+The table screen (big display) and the phone each player uses:
+
+![Table screen during a hand](docs/table-playing.png)
+
+| Place bets, with Bonus Play side bets | Your turn: Hit, Stand, Double, Split, Surrender | Insurance when the dealer shows an Ace | Results | Built-in rules and strategy |
+|---|---|---|---|---|
+| ![Betting](docs/phone-betting.png) | ![Playing](docs/phone-playing.png) | ![Insurance](docs/phone-insurance.png) | ![Showdown](docs/phone-showdown.png) | ![Rules](docs/phone-rules.png) |
+
+![Table screen at showdown](docs/table-showdown.png)
 
 ## How to play
 
 1. **Bet** (30 s). Set your main bet and, if you like, the two optional Bonus Play side bets.
 2. **Deal.** Everyone gets two cards; the dealer shows one and hides the hole card.
-3. **Play** (20 s per decision, in seat order): Hit, Stand, Double or Split. Running out of time stands.
-4. **Dealer plays** and stands on every 17. Hands are settled and the next round starts.
+3. **Insurance** (only when the dealer shows an Ace, 10 s): take it or decline.
+4. **Play** (20 s per decision, in seat order): Hit, Stand, Double, Split or Surrender. Running out of time stands.
+5. **Dealer plays** and stands on every 17. Hands are settled and the next round starts.
 
 Everyone starts with $100 and gets one top-up if they go broke (2 buy-ins total).
 
@@ -28,7 +43,8 @@ Everyone starts with $100 and gets one top-up if they go broke (2 buy-ins total)
 | Double | any first two cards, also after a split (needs the chips) |
 | Split | one split per round, equal-value cards (K-Q counts); split aces get one card each |
 | 21 after a split | pays 1:1, not 3:2 |
-| Insurance / surrender | not offered |
+| Insurance | offered when the dealer shows an Ace: costs half your bet, pays 2:1 if the dealer has blackjack |
+| Surrender | late surrender on your first two cards (after the dealer's peek, not after a split): get half your bet back |
 
 ### Bonus Play (optional side bets, $1-$25 each)
 

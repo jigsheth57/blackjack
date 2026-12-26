@@ -135,6 +135,7 @@ export default function Play() {
     screen = (
       <Stage k={k}>
         {state.phase === 'betting' && <Betting state={state} send={send} v={{ main, pp, t3 }} set={{ main: setMain, pp: setPp, t3: setT3 }} />}
+        {state.phase === 'insurance' && <Insurance state={state} send={send} />}
         {(state.phase === 'playing' || state.phase === 'dealer') && <Playing state={state} send={send} />}
         {state.phase === 'showdown' && <Showdown state={state} />}
       </Stage>
@@ -172,10 +173,10 @@ export default function Play() {
 
 const RULES = [
   ['The goal', ['Beat the dealer by getting closer to 21 without going over. Go over 21 and you bust and lose.', 'Cards: 2-10 are face value, J/Q/K are 10, an Ace is 1 or 11. "Soft" means an Ace is counting as 11.']],
-  ['A round', ['1. Bet. Set your main bet; side bets are optional.', '2. You get two cards. The dealer shows one and hides the other.', '3. On your turn: Hit (take a card), Stand (keep your hand), Double (double your bet, take one card, then stand) or Split (a pair becomes two hands, once per round).', '4. The dealer reveals and must hit until 17 or more, standing on all 17s.']],
-  ['Payouts', ['Win: 1 to 1. Push (tie): bet back. Blackjack (Ace + 10-value on the deal): 3 to 2. 21 after a split is only 1 to 1. If the dealer has blackjack you lose unless you have one too.', 'Run out of time on your turn and you stand automatically.']],
+  ['A round', ['1. Bet. Set your main bet; side bets are optional.', '2. You get two cards. The dealer shows one and hides the other.', '3. On your turn: Hit (take a card), Stand (keep your hand), Double (double your bet, take one card, then stand), Split (a pair becomes two hands, once per round) or Surrender (first two cards only: give up the hand and get half your bet back).', '4. The dealer reveals and must hit until 17 or more, standing on all 17s.']],
+  ['Payouts', ['Win: 1 to 1. Push (tie): bet back. Blackjack (Ace + 10-value on the deal): 3 to 2. 21 after a split is only 1 to 1. If the dealer has blackjack you lose unless you have one too.', 'Insurance: if the dealer shows an Ace you may pay half your bet. It pays 2:1 if the dealer has blackjack, otherwise it is lost. Surrender is allowed after the dealer has checked for blackjack, and not after a split.', 'Run out of time on your turn and you stand automatically.']],
   ['Bonus play (optional side bets)', ['Paid right on the deal, win or lose the hand.', 'Perfect Pairs (your first two cards): mixed pair 5:1, same color 12:1, exact match 25:1.', '21+3 (your two cards plus the dealer upcard as a poker hand): flush 5:1, straight 10:1, three of a kind 30:1, straight flush 40:1, suited three of a kind 100:1.']],
-  ['Basic strategy', ['Always split Aces and 8s. Never split 10s or 5s.', 'Hard 17 or more: stand. Hard 12-16: stand if the dealer shows 2-6, otherwise hit. 11: double. 10: double unless the dealer shows 10 or Ace. 9: double against 3-6.', 'Soft 18 or less (Ace + 7 or lower): hit, or double against a weak dealer card (4-6). Soft 19+: stand.', 'Side bets pay big but favor the house, so keep them small. Leave chips in reserve so you can double and split.']],
+  ['Basic strategy', ['Always split Aces and 8s. Never split 10s or 5s. Skip insurance: over time it costs more than it pays.', 'Hard 17 or more: stand. Hard 12-16: stand if the dealer shows 2-6, otherwise hit. 11: double. 10: double unless the dealer shows 10 or Ace. 9: double against 3-6.', 'Soft 18 or less (Ace + 7 or lower): hit, or double against a weak dealer card (4-6). Soft 19+: stand. Surrender hard 16 against a dealer 9, 10 or Ace, and hard 15 against a 10.', 'Side bets pay big but favor the house, so keep them small. Leave chips in reserve so you can double and split.']],
 ];
 
 function Rules({ onClose }) {
@@ -259,6 +260,7 @@ const SideLines = ({ side }) => (
   <>
     {side?.pp && <div className="bonus-line"><span>Perfect Pairs: {side.pp.label}</span><b className={'net ' + (side.pp.net > 0 ? 'pos' : 'neg')}>{money(side.pp.net)}</b></div>}
     {side?.t3 && <div className="bonus-line"><span>21+3: {side.t3.label}</span><b className={'net ' + (side.t3.net > 0 ? 'pos' : 'neg')}>{money(side.t3.net)}</b></div>}
+    {side?.ins && <div className="bonus-line"><span>{side.ins.label}</span><b className={'net ' + (side.ins.net > 0 ? 'pos' : 'neg')}>{money(side.ins.net)}</b></div>}
   </>
 );
 
@@ -276,6 +278,32 @@ function HandsPanel({ state }) {
   );
 }
 
+function Insurance({ state, send }) {
+  if (!state.inRound) return (<><div className="panel big">Insurance offered</div><DealerPanel dealer={state.dealer} /><div className="muted">You’ll be dealt in next round.</div></>);
+  const ins = state.insurance;
+  return (
+    <>
+      <DealerPanel dealer={state.dealer} />
+      <HandsPanel state={state} />
+      {ins.decided ? (
+        <div className="panel big gold">{ins.taken ? `Insured: $${ins.taken}` : 'No insurance'}<div className="muted">Waiting for other players…</div></div>
+      ) : (
+        <>
+          <div className="panel">
+            <div className="big gold">Insurance?</div>
+            <div>The dealer shows an Ace. Pay <b>${ins.cost}</b> (half your bet) and win 2:1 if the dealer has blackjack.</div>
+            {!ins.canAfford && <div className="muted">{ins.cost < 1 ? 'Your bet is too small to insure.' : 'Not enough chips to insure.'}</div>}
+          </div>
+          <div className="row playrow">
+            <button className="btn play" disabled={!ins.canAfford} onClick={() => send({ t: 'insure', take: true })}>INSURE<small>${ins.cost}</small></button>
+            <button className="btn fold" onClick={() => send({ t: 'insure', take: false })}>NO THANKS</button>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
 function Playing({ state, send }) {
   if (!state.inRound) return (<><div className="panel big">Hand in progress</div><DealerPanel dealer={state.dealer} /><div className="muted">You’ll be dealt in next round.</div></>);
   const m = state.moves;
@@ -283,7 +311,7 @@ function Playing({ state, send }) {
     <>
       <DealerPanel dealer={state.dealer} />
       <HandsPanel state={state} />
-      {(state.side?.pp || state.side?.t3) && <div className="panel"><SideLines side={state.side} /></div>}
+      {(state.side?.pp || state.side?.t3 || state.side?.ins) && <div className="panel"><SideLines side={state.side} /></div>}
       {m ? (
         <>
           <div className="row playrow">
@@ -294,6 +322,7 @@ function Playing({ state, send }) {
             <button className="btn dbl" disabled={!m.double} onClick={() => send({ t: 'act', move: 'double' })}>DOUBLE</button>
             <button className="btn split" disabled={!m.split} onClick={() => send({ t: 'act', move: 'split' })}>SPLIT</button>
           </div>
+          {m.surrender && <button className="btn fold surr" onClick={() => confirm('Surrender and get half your bet back?') && send({ t: 'act', move: 'surrender' })}>SURRENDER<small>get half your bet back</small></button>}
         </>
       ) : (
         <div className="panel big gold">
@@ -318,7 +347,7 @@ function Showdown({ state }) {
         </div>
         <div className="lines">
           {state.hands.map((h, i) => (
-            <div key={i}><span>{state.hands.length > 1 ? `Hand ${i + 1}: ` : ''}{h.result.outcome === 'blackjack' ? 'Blackjack 3:2' : { win: 'Win', lose: 'Lose', push: 'Push', bust: 'Bust' }[h.result.outcome]}</span>
+            <div key={i}><span>{state.hands.length > 1 ? `Hand ${i + 1}: ` : ''}{h.result.outcome === 'blackjack' ? 'Blackjack 3:2' : { win: 'Win', lose: 'Lose', push: 'Push', bust: 'Bust', surrender: 'Surrendered' }[h.result.outcome]}</span>
               <b className={h.result.net > 0 ? 'net pos' : h.result.net < 0 ? 'net neg' : ''}>{money(h.result.net)}</b></div>
           ))}
           <SideLines side={state.side} />

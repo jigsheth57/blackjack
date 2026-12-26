@@ -7,9 +7,9 @@ import CountUp from './components/reactbits/CountUp/CountUp.jsx';
 import { Hand } from './lib/Cards.jsx';
 import { useEventStream, useCountdown, money, reducedMotion } from './lib/live.js';
 
-const PHASE = { betting: 'Place your bets', playing: 'Players act: Hit, Stand, Double or Split', dealer: 'Dealer plays', showdown: 'Showdown' };
-const STATUS = { betting: 'Betting', ready: 'Bet placed', waiting: 'Waiting', acting: 'ACTING', done: 'Done', 'sitting-out': 'Sitting out', busted: 'Out' };
-const OUTCOME = { win: 'WIN', lose: 'LOSE', push: 'PUSH', bust: 'BUST', blackjack: 'BLACKJACK' };
+const PHASE = { betting: 'Place your bets', insurance: 'Dealer shows an Ace: Insurance?', playing: 'Players act: Hit, Stand, Double, Split or Surrender', dealer: 'Dealer plays', showdown: 'Showdown' };
+const STATUS = { betting: 'Betting', ready: 'Bet placed', waiting: 'Waiting', insuring: 'Insurance?', acting: 'ACTING', done: 'Done', 'sitting-out': 'Sitting out', busted: 'Out' };
+const OUTCOME = { win: 'WIN', lose: 'LOSE', push: 'PUSH', bust: 'BUST', blackjack: 'BLACKJACK', surrender: 'SURRENDER' };
 
 const Chips = ({ value, className }) => (
   <CountUp className={className} to={value} from={value} prefix="$" duration={0.9} trigger="load" />
@@ -84,9 +84,10 @@ function Seat({ s, i }) {
             <Coin label="21+3" amt={bt.t3} cls="t3" />
           </div>
         )}
-        {(sd.pp || sd.t3) && (
+        {(sd.pp || sd.t3 || sd.ins) && (
           <div className="sides">
             {sd.pp && <Pop key={'pp' + sd.pp.label} text={`PP: ${sd.pp.label} ${money(sd.pp.net)}`} tone={sd.pp.net > 0 ? 'pos' : 'neg'} />}
+            {sd.ins && <Pop key={'in' + sd.ins.label} text={`${sd.ins.label} ${money(sd.ins.net)}`} tone={sd.ins.net > 0 ? 'pos' : 'neg'} />}
             {sd.t3 && <Pop key={'t3' + sd.t3.label} text={`21+3: ${sd.t3.label} ${money(sd.t3.net)}`} tone={sd.t3.net > 0 ? 'pos' : 'neg'} />}
           </div>
         )}
