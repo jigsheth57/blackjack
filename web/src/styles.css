@@ -274,3 +274,6 @@ body.player { --cw:64px; }
 .btn.surr { padding:12px; font-size:17px; }
 .seat.insuring .status { background:#e6c35c; color:#321; animation:pulse 1s infinite; }
 .shand.surrender { opacity:.7; }
+
+.standings .nm small.bi { display:block; font-size:9px; font-weight:700; letter-spacing:.5px; text-transform:uppercase; color:#ffb347; }
+.standings .dl { font-size:13px; font-weight:800; min-width:38px; }

@@ -36,7 +36,7 @@ A casino-style multiplayer Blackjack game, modelled on the sibling `../threecard
 
 **Front end (`web/`, Vite multi-page -> `dist/`):** `table.html` + `src/Table.jsx`, `play.html` + `src/Play.jsx`, shared `src/lib/live.js` (SSE hook with reconnect, countdown) and `src/lib/Cards.jsx` (`Hand` sizes itself to `cards.length`, overlaps when more than 3 cards). Visual components under `src/components/reactbits/` are copied from React Bits; animation is GSAP.
 
-**Buy-ins:** everyone starts with $100 and gets one top-up (`MAX_BUYINS = 2`) when broke; remembered per browser token and per IP so clearing site data does not reset it.
+**Buy-ins:** everyone starts with $100 and gets one top-up (`MAX_BUYINS = 2`) when broke; remembered per browser token and per IP so clearing site data does not reset it. Table standings rank by profit = chips - START_CHIPS * buyins (so rebuying never helps the ranking).
 
 ## Testing notes
 

@@ -398,8 +398,10 @@ export class Game {
         result: this.phase === 'showdown' && p.result ? p.result : null,
       };
     });
-    const standings = this.seated.map((p) => ({ name: p.name, chips: p.chips, seat: p.seat }))
-      .sort((a, b) => b.chips - a.chips || a.seat - b.seat);
+    // Ranked by profit, not chip count: every buy-in put $START_CHIPS into play, so a player who rebought
+    // has to win that back before counting as ahead. The most profitable player is the winner.
+    const standings = this.seated.map((p) => ({ name: p.name, chips: p.chips, seat: p.seat, buyins: p.buyins, profit: p.chips - START_CHIPS * p.buyins }))
+      .sort((a, b) => b.profit - a.profit || b.chips - a.chips || a.seat - b.seat);
     return {
       view: 'table', phase: this.phase, round: this.round, deadline: this.deadline, duration: this.duration,
       turnSeat: this.turn ? this.players.get(this.turn.token)?.seat ?? null : null,

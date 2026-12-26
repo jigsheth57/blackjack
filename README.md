@@ -32,7 +32,7 @@ The table screen (big display) and the phone each player uses:
 4. **Play** (20 s per decision, in seat order): Hit, Stand, Double, Split or Surrender. Running out of time stands.
 5. **Dealer plays** and stands on every 17. Hands are settled and the next round starts.
 
-Everyone starts with $100 and gets one top-up if they go broke (2 buy-ins total).
+Everyone starts with $100 and gets one top-up if they go broke (2 buy-ins total). The standings rank players by **profit after buy-ins** (chips minus $100 per buy-in), so the most profitable player is the winner.
 
 ### Rules
 

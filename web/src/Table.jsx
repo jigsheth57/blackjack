@@ -99,7 +99,7 @@ function Seat({ s, i }) {
 }
 
 /** Ranked list; rows glide to their new position (FLIP) when the order changes. */
-function Standings({ rows, start }) {
+function Standings({ rows }) {
   const ref = useRef(null), prev = useRef(new Map());
   useLayoutEffect(() => {
     ref.current.querySelectorAll('li[data-k]').forEach((li) => {
@@ -112,17 +112,14 @@ function Standings({ rows, start }) {
   return (
     <ol className="standings" ref={ref}>
       {rows.length === 0 && <li className="none">Waiting for players…</li>}
-      {rows.map((p, i) => {
-        const d = p.chips - start;
-        return (
-          <li key={p.seat} data-k={p.seat}>
-            <span className="rank">{i + 1}</span>
-            <span className="nm">{p.name}</span>
-            <Chips className="amt" value={p.chips} />
-            <span className={'dl ' + (d > 0 ? 'pos' : d < 0 ? 'neg' : '')}>{d ? (d > 0 ? '+' : '-') + Math.abs(d) : ''}</span>
-          </li>
-        );
-      })}
+      {rows.map((p, i) => (
+        <li key={p.seat} data-k={p.seat}>
+          <span className="rank">{i + 1}</span>
+          <span className="nm">{p.name}{p.buyins > 1 && <small className="bi" title="Total buy-ins">{p.buyins} buy-ins</small>}</span>
+          <Chips className="amt" value={p.chips} />
+          <span className={'dl ' + (p.profit > 0 ? 'pos' : p.profit < 0 ? 'neg' : '')}>{p.profit ? (p.profit > 0 ? '+' : '-') + Math.abs(p.profit) : '0'}</span>
+        </li>
+      ))}
     </ol>
   );
 }
@@ -253,7 +250,8 @@ export default function Table() {
           <div className="sidecol">
             <aside className="side">
               <h2>STANDINGS</h2>
-              <Standings rows={state?.standings || []} start={state?.startChips || 100} />
+              <Standings rows={state?.standings || []} />
+              <div className="muted">Ranked by profit after buy-ins</div>
             </aside>
             <aside className="side">
               <h2>SCAN TO JOIN</h2>

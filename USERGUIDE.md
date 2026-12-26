@@ -63,7 +63,7 @@ Payouts: win 1:1, blackjack 3:2, push returns your bet. Side bets pay immediatel
 
 ## Chips and buy-ins
 
-Everyone starts with **$100**. If you run out you get one top-up to $100 (2 buy-ins in total). After that you can keep watching, but you are out of the game. Buy-ins are remembered per browser and per network address, so leaving and rejoining keeps your chips.
+Everyone starts with **$100**. If you run out you get one top-up to $100 (2 buy-ins in total). After that you can keep watching, but you are out of the game. The Standings panel ranks players by **profit after buy-ins** (chips minus $100 for each buy-in), so a player who rebought must win that back first; the most profitable player is the winner. Buy-ins are remembered per browser and per network address, so leaving and rejoining keeps your chips.
 
 ## Playing on one computer (testing or solo)
 

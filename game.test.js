@@ -241,3 +241,17 @@ test('surrender is not available after hitting or splitting', () => {
   assert.ok(h.act('a', 'surrender'));
   stop(h);
 });
+
+test('standings rank by profit after buy-ins, not by chip count', () => {
+  const g = new Game(() => {}, fast);
+  g.join('a', 'Ann'); g.join('b', 'Bo'); g.join('c', 'Cy');
+  const A = g.players.get('a'), B = g.players.get('b'), Cc = g.players.get('c');
+  A.chips = 150; A.buyins = 2; // rebought: $200 put in, so down $50 despite the biggest stack
+  B.chips = 90;                // one buy-in, down $10
+  Cc.chips = 130;              // one buy-in, up $30
+  const s = g.tableView().standings;
+  stop(g);
+  assert.deepEqual(s.map((x) => x.name), ['Cy', 'Bo', 'Ann']);
+  assert.deepEqual(s.map((x) => x.profit), [30, -10, -50]);
+  assert.equal(s[2].buyins, 2);
+});
