@@ -20,21 +20,23 @@ npm install
 ## Start the game
 
 ```bash
-npm start
+./start.sh
 ```
+
+The script checks your Node version, installs dependencies on the first run, builds, and starts the server. `npm start` does the same build and start if you prefer.
 
 This builds the front end and starts the server. You should see:
 
 ```
-Table screen : http://localhost:3000/table.html
-Players join : http://192.168.x.x:3000/play.html  (scan the QR code on the table screen)
+Table screen : http://localhost:8080/table.html
+Players join : http://192.168.x.x:8080/play.html  (scan the QR code on the table screen)
 ```
 
-To use a different port: `PORT=4000 npm start`. Stop the game with `Ctrl+C`.
+To use a different port: `./start.sh 9000` (or `PORT=9000 npm start`). Stop the game with `Ctrl+C`.
 
 ## Host: set up the table
 
-1. On the host computer, open **http://localhost:3000/table.html** in a browser. Put it full screen (`F11` or `Ctrl/Cmd+Shift+F`) on the display everyone can see.
+1. On the host computer, open **http://localhost:8080/table.html** in a browser. Put it full screen (`F11` or `Ctrl/Cmd+Shift+F`) on the display everyone can see.
 2. The right side shows a **QR code** and a join URL. The QR points at your computer's local network address, not `localhost`, so phones can reach it.
 
 ## Players: join from a phone
@@ -67,8 +69,8 @@ Everyone starts with **$100**. If you run out you get one top-up to $100 (2 buy-
 
 You can try it without any phones:
 
-- Open `http://localhost:3000/table.html` for the table.
-- Open `http://localhost:3000/play.html` in **separate private/incognito windows or different browsers** for each player. Normal tabs in the same browser share one saved identity and would be the same player.
+- Open `http://localhost:8080/table.html` for the table.
+- Open `http://localhost:8080/play.html` in **separate private/incognito windows or different browsers** for each player. Normal tabs in the same browser share one saved identity and would be the same player.
 
 ## Settings (optional)
 
@@ -76,7 +78,7 @@ Set these before `npm start`, for example `TURN_MS=30000 npm start`.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `PORT` | 3000 | Server port |
+| `PORT` | 8080 | Server port |
 | `PUBLIC_URL` | auto | Force the URL encoded in the QR code (for a reverse proxy or tunnel) |
 | `TURN_MS` | 20000 | Time per player decision |
 | `INSURANCE_MS` | 10000 | Time to answer the insurance offer |
@@ -85,8 +87,8 @@ Set these before `npm start`, for example `TURN_MS=30000 npm start`.
 
 ## Troubleshooting
 
-- **Phone can't open the page.** Check that it is on the same Wi-Fi (guest networks often isolate devices), and that your computer's firewall allows incoming connections to Node on port 3000. Try opening the join URL from the table screen in the phone's browser.
-- **QR code shows the wrong address.** The server picks the first network interface it finds. Set it yourself: `PUBLIC_URL=http://192.168.1.50:3000 npm start`.
+- **Phone can't open the page.** Check that it is on the same Wi-Fi (guest networks often isolate devices), and that your computer's firewall allows incoming connections to Node on port 8080. Try opening the join URL from the table screen in the phone's browser.
+- **QR code shows the wrong address.** The server picks the first network interface it finds. Set it yourself: `PUBLIC_URL=http://192.168.1.50:8080 npm start`.
 - **"Table is full".** The table seats 8 players. Someone needs to leave first.
 - **Port already in use.** Choose another: `PORT=3001 npm start`.
 - **"Reconnecting…" banner.** The phone lost its connection. It reconnects on its own and keeps your seat for a few seconds; mid-hand seats are held.

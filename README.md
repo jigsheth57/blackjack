@@ -4,12 +4,13 @@ A casino-style multiplayer Blackjack game with **Bonus Play** side bets. Put the
 
 ```bash
 npm install
-npm start        # builds the front end, then serves on http://localhost:3000
+./start.sh       # installs on first run, builds, then serves on http://localhost:8080
+# or: npm install && npm start
 ```
 
 New to this? See the step-by-step [User Guide](USERGUIDE.md).
 
-Open `http://localhost:3000/table.html` on the big screen and scan the QR code with phones on the same network. `PORT=4000 npm start` changes the port; `PUBLIC_URL=https://example.com` forces the URL in the QR code.
+Open `http://localhost:8080/table.html` on the big screen and scan the QR code with phones on the same network. `PORT=4000 npm start` changes the port; `PUBLIC_URL=https://example.com` forces the URL in the QR code.
 
 ## Screenshots
 
